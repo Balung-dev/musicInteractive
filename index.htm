@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>音樂互動視覺化 - 方塊跳動</title>
+    <style>
+        /* CSS 部分 */
+        body {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #1a1a1a;
+            color: white;
+            font-family: sans-serif;
+        }
+
+        #visualizer {
+            width: 100px;
+            height: 100px;
+            background-color: #00ffcc;
+            margin-bottom: 50px;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0, 255, 204, 0.5);
+            /* 讓縮放動畫更絲滑 */
+            transition: transform 0.05s linear;
+            will-change: transform;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #333;
+            color: #00ffcc;
+            border: 2px solid #00ffcc;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background-color: #00ffcc;
+            color: #1a1a1a;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="visualizer"></div>
+
+    <button id="playButton">啟動並播放音樂</button>
+
+    <audio id="audioSource" src="music.mp3"></audio>
+
+    <script>
+        /* JavaScript 部分 */
+        const audio = document.getElementById('audioSource');
+        const btn = document.getElementById('playButton');
+        const box = document.getElementById('visualizer');
+
+        let audioCtx;
+        let analyser;
+        let dataArray;
+        let source;
+
+        btn.addEventListener('click', function() {
+            // 初始化 AudioContext (瀏覽器要求必須由使用者點擊觸發)
+            if (!audioCtx) {
+                setupAudio();
+            }
+
+            if (audio.paused) {
+                audio.play();
+                btn.innerText = "暫停音樂";
+                update();
+            } else {
+                audio.pause();
+                btn.innerText = "播放音樂";
+            }
+        });
+
+        function setupAudio() {
+            // 建立音訊環境
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            // 建立分析器
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256; // 數值越小，反應越靈敏但數據越粗糙
+
+            // 將音訊元件連結到分析器
+            source = audioCtx.createMediaElementSource(audio);
+            source.connect(analyser);
+            analyser.connect(audioCtx.destination);
+
+            // 準備接收數據的陣列
+            const bufferLength = analyser.frequencyBinCount;
+            dataArray = new Uint8Array(bufferLength);
+        }
+
+        function update() {
+            if (audio.paused) return;
+
+            // 請求下一幀動畫
+            requestAnimationFrame(update);
+
+            // 取得當前頻率數據
+            analyser.getByteFrequencyData(dataArray);
+
+            // 計算平均音量 (0 - 255)
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i];
+            }
+            let average = sum / dataArray.length;
+
+            // 將音量映射到縮放比例 (基礎 1 倍 + 音量加成)
+            // 這裡除以 50 是為了讓縮放範圍適中，你可以自行調整這個數字
+            let scale = 1 + (average / 50);
+            
+            // 更新方塊樣式
+            box.style.transform = `scale(${scale})`;
+            
+            // 額外小效果：隨音量改變透明度
+            box.style.opacity = 0.5 + (average / 255);
+        }
+    </script>
+</body>
+</html>
